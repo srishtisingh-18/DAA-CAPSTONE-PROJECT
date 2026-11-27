@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Exam Timetable Generator · Graph Coloring (Backtracking)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <div class="brand">
+                <div class="brand-icon" aria-hidden="true">
+                    <svg viewBox="0 0 28 28" fill="none">
+                        <circle cx="7" cy="8" r="4" fill="#4f46e5"/>
+                        <circle cx="21" cy="8" r="4" fill="#0ea5e9"/>
+                        <circle cx="14" cy="21" r="4" fill="#10b981"/>
+                        <line x1="10.5" y1="9.5" x2="17.5" y2="9.5" stroke="currentColor" stroke-width="1.8" opacity="0.45"/>
+                        <line x1="8.8" y1="11.5" x2="12.5" y2="17.6" stroke="currentColor" stroke-width="1.8" opacity="0.45"/>
+                        <line x1="19.2" y1="11.5" x2="15.5" y2="17.6" stroke="currentColor" stroke-width="1.8" opacity="0.45"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="eyebrow">Project 8 · Graph Theory &amp; Backtracking</div>
+                    <h1>Exam Timetable Generator</h1>
+                </div>
+            </div>
+
+            <div class="topbar-controls">
+                <label class="control-group">
+                    <span class="control-label">Dataset</span>
+                    <select id="presetSelect" aria-label="Select sample dataset">
+                        <option value="cs-finals">CS Department Finals (8 subjects)</option>
+                        <option value="university-multi">University Multi-Branch (10 subjects)</option>
+                        <option value="clique-5">Honors 5-Clique Challenge (6 subjects)</option>
+                        <option value="bipartite-split">2-Slot Bipartite Schedule (6 subjects)</option>
+                    </select>
+                </label>
+
+                <button id="solveBtn" class="btn btn-primary" type="button">
+                    <span class="btn-dot"></span>
+                    Run Backtracking
+                </button>
+
+                <button id="themeToggle" class="btn btn-ghost" type="button" title="Toggle light/dark theme" aria-label="Toggle light or dark theme">
+                    Theme
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- Problem Statement Banner -->
+        <section class="summary-banner">
+            <p>
+                <strong>Problem Formulation:</strong> Subjects form vertices <code>V</code>, shared-student conflicts form edges <code>E</code>, and examination time slots are graph colors. Iterative-deepening <strong>Backtracking m-Coloring</strong> determines the exact chromatic number <code>&chi;(G)</code> — guaranteeing the minimum number of slots with zero student clashes.
+            </p>
+        </section>
+
+        <!-- KPI Cards -->
+        <section class="kpi-grid" aria-label="Graph and Timetable Metrics">
+            <article class="kpi-card">
+                <div class="kpi-label">Subjects &amp; Conflicts</div>
+                <div class="kpi-value"><span id="kpiVertices">0</span> <span class="kpi-sub">vertices</span> · <span id="kpiEdges">0</span> <span class="kpi-sub">edges</span></div>
+                <div class="kpi-meta" id="kpiDensity">Density: 0% · Max Degree: 0</div>
+            </article>
+            <article class="kpi-card kpi-highlight">
+                <div class="kpi-label">Minimum Exam Slots &chi;(G)</div>
+                <div class="kpi-value" id="kpiSlots">0</div>
+                <div class="kpi-meta" id="kpiKTested">Tested k = —</div>
+            </article>
+            <article class="kpi-card">
+                <div class="kpi-label">Backtracking Search</div>
+                <div class="kpi-value"><span id="kpiAssignments">0</span> <span class="kpi-sub">assigns</span> · <span id="kpiBacktracks">0</span> <span class="kpi-sub">backtracks</span></div>
+                <div class="kpi-meta" id="kpiRuntime">Solved in 0 ms</div>
+            </article>
+            <article class="kpi-card">
+                <div class="kpi-label">Constraint Verification</div>
+                <div class="kpi-value" id="kpiStatus">Verified</div>
+                <div class="kpi-meta" id="kpiClashes">0 edge violations · 0 student clashes</div>
+            </article>
+        </section>
+
+        <!-- Main Workspace -->
+        <section class="workspace">
+            <!-- Left Visual Panel -->
+            <div class="panel visual-panel">
+                <div class="panel-header">
+                    <div class="tabs" role="tablist" aria-label="Visualizations">
+                        <button class="tab-btn active" data-tab="graph" role="tab" aria-selected="true">Conflict Graph</button>
+                        <button class="tab-btn" data-tab="timetable" role="tab" aria-selected="false">Exam Timetable</button>
+                        <button class="tab-btn" data-tab="students" role="tab" aria-selected="false">Student Schedules</button>
+                        <button class="tab-btn" data-tab="matrix" role="tab" aria-selected="false">Adjacency Matrix</button>
+                    </div>
+                    <div class="panel-actions" id="graphViewActions">
+                        <button id="relayoutBtn" class="btn btn-sm btn-ghost" type="button">Auto-Layout</button>
+                    </div>
+                </div>
+
+                <!-- Tab 1: Conflict Graph -->
+                <div class="tab-pane active" id="tab-graph">
+                    <div class="player-bar">
+                        <div class="player-controls">
+                            <button id="playPauseBtn" class="btn btn-sm btn-secondary" type="button">Play Trace</button>
+                            <button id="stepBackBtn" class="btn btn-sm btn-ghost" type="button" title="Previous step">&lsaquo; Step</button>
+                            <button id="stepNextBtn" class="btn btn-sm btn-ghost" type="button" title="Next step">Step &rsaquo;</button>
+                            <button id="resetTraceBtn" class="btn btn-sm btn-ghost" type="button">Final Solution</button>
+                        </div>
+                        <div class="player-speed">
+                            <label for="speedRange">Speed</label>
+                            <input id="speedRange" type="range" min="1" max="10" value="6">
+                            <span id="stepCounter" class="mono-pill">Final</span>
+                        </div>
+                    </div>
+
+                    <div id="traceNarration" class="trace-narration">
+                        Click <strong>Play Trace</strong> to step through Backtracking m-Coloring, or drag vertices to inspect conflicts.
+                    </div>
+
+                    <div class="graph-stage">
+                        <svg id="conflictGraphSvg" viewBox="0 0 760 460" role="img" aria-label="Subject conflict graph"></svg>
+                        <div id="graphInspector" class="graph-inspector">
+                            Hover or click a subject node or conflict edge to inspect common students.
+                        </div>
+                    </div>
+
+                    <div id="slotLegend" class="slot-legend" aria-label="Slot color legend"></div>
+                </div>
+
+                <!-- Tab 2: Exam Timetable -->
+                <div class="tab-pane" id="tab-timetable">
+                    <div class="timetable-toolbar">
+                        <span class="muted">Edit slot dates/times directly below. Each slot contains conflict-free subjects.</span>
+                        <div class="export-buttons">
+                            <button id="exportCsvBtn" class="btn btn-sm btn-ghost" type="button">Export CSV</button>
+                            <button id="exportJsonBtn" class="btn btn-sm btn-ghost" type="button">Export JSON</button>
+                            <button id="printBtn" class="btn btn-sm btn-secondary" type="button">Print Timetable</button>
+                        </div>
+                    </div>
+                    <div id="timetableGrid" class="timetable-grid"></div>
+                </div>
+
+                <!-- Tab 3: Student Schedules -->
+                <div class="tab-pane" id="tab-students">
+                    <div class="timetable-toolbar">
+                        <input id="studentSearch" class="text-input" type="search" placeholder="Filter students by name or subject code...">
+                        <span id="studentVerifyBadge" class="badge-success">0 Clashes Across All Students</span>
+                    </div>
+                    <div id="studentSchedulesList" class="student-schedules-list"></div>
+                </div>
+
+                <!-- Tab 4: Adjacency Matrix -->
+                <div class="tab-pane" id="tab-matrix">
+                    <div class="timetable-toolbar">
+                        <span class="muted">Click any off-diagonal cell to toggle a <strong>manual conflict edge</strong> between two subjects. Numbers indicate shared students.</span>
+                    </div>
+                    <div id="matrixContainer" class="matrix-container"></div>
+                </div>
+            </div>
+
+            <!-- Right Input & Trace Panel -->
+            <div class="panel editor-panel">
+                <div class="panel-header">
+                    <div class="tabs" role="tablist" aria-label="Data and Algorithm">
+                        <button class="tab-btn active" data-side-tab="enrollments" role="tab" aria-selected="true">Students &amp; Subjects</button>
+                        <button class="tab-btn" data-side-tab="subjects" role="tab" aria-selected="false">Manage Subjects</button>
+                        <button class="tab-btn" data-side-tab="trace" role="tab" aria-selected="false">Algorithm Trace</button>
+                    </div>
+                </div>
+
+                <!-- Side Tab 1: Enrollments -->
+                <div class="side-pane active" id="side-enrollments">
+                    <form id="addStudentForm" class="inline-form">
+                        <input id="newStudentName" class="text-input" type="text" placeholder="New student name (e.g. Priya Rao)" required>
+                        <button class="btn btn-sm btn-primary" type="submit">+ Add Student</button>
+                    </form>
+                    <p class="helper-text">Toggle subject chips for each student. Sharing any subject automatically creates a conflict edge in <code>G</code>.</p>
+                    <div id="studentsEditorList" class="editor-list"></div>
+                </div>
+
+                <!-- Side Tab 2: Manage Subjects -->
+                <div class="side-pane" id="side-subjects">
+                    <form id="addSubjectForm" class="subject-form">
+                        <input id="newSubjectCode" class="text-input" type="text" placeholder="Code (e.g. CS410)" maxlength="12" required>
+                        <input id="newSubjectName" class="text-input" type="text" placeholder="Subject name" required>
+                        <input id="newSubjectDept" class="text-input" type="text" placeholder="Dept (e.g. CSE)" maxlength="12">
+                        <button class="btn btn-sm btn-primary" type="submit">+ Add Subject</button>
+                    </form>
+                    <div id="subjectsEditorList" class="editor-list"></div>
+                </div>
+
+                <!-- Side Tab 3: Algorithm Settings & Trace -->
+                <div class="side-pane" id="side-trace">
+                    <div class="algo-settings">
+                        <label class="setting-row">
+                            <span>Vertex Ordering</span>
+                            <select id="orderingSelect">
+                                <option value="degree-desc">Degree Descending (Welsh-Powell)</option>
+                                <option value="input">Input Subject Order</option>
+                            </select>
+                        </label>
+                        <label class="setting-row checkbox-row">
+                            <input id="symmetryToggle" type="checkbox" checked>
+                            <span>Canonical Slot Symmetry Breaking (prunes duplicate permutations)</span>
+                        </label>
+                    </div>
+                    <div class="trace-log-header">
+                        <span>Backtracking Execution Log</span>
+                        <span id="traceLogCount" class="mono-pill">0 steps</span>
+                    </div>
+                    <div id="traceLogList" class="trace-log-list"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Educational / Algorithmic Breakdown -->
+        <section class="docs-section" aria-label="Algorithm Explanation">
+            <div class="doc-card">
+                <h3>1. Graph Modeling</h3>
+                <ul>
+                    <li><strong>Vertices <code>V</code>:</strong> Each examination subject is represented as a node.</li>
+                    <li><strong>Edges <code>E</code>:</strong> An undirected edge <code>(u, v)</code> connects two subjects whenever at least one student is enrolled in both (or a manual conflict exists).</li>
+                    <li><strong>Colors:</strong> Assigned colors represent distinct examination time slots.</li>
+                    <li><strong>Objective:</strong> Find a valid coloring with minimum <code>k = &chi;(G)</code> such that <code>color(u) &ne; color(v)</code> for all <code>(u, v) &isin; E</code>.</li>
+                </ul>
+            </div>
+
+            <div class="doc-card">
+                <h3>2. Backtracking m-Coloring Pseudocode</h3>
+                <pre class="code-block"><code>for k = 1 to |V|:
+  if solveMColoring(pos = 0, k): return k, colors
+
+function solveMColoring(pos, k):
+  if pos == |V|: return true
+  v = order[pos]
+  for slot = 0 to k - 1:
+    if isSafe(v, slot): // no neighbor has 'slot'
+      colors[v] = slot
+      if solveMColoring(pos + 1, k): return true
+      colors[v] = -1   // backtrack
+  return false</code></pre>
+            </div>
+
+            <div class="doc-card">
+                <h3>3. Complexity &amp; Optimality</h3>
+                <ul>
+                    <li><strong>Exact Optimality:</strong> Testing <code>k = 1, 2, ...</code> sequentially guarantees the first valid schedule uses the exact minimum possible slots <code>&chi;(G)</code>.</li>
+                    <li><strong>Worst-Case Time:</strong> <code>O(k<sup>|V|</sup>)</code> per decision pass; ordering high-degree vertices first and breaking color symmetry drastically prunes search branches in practice.</li>
+                    <li><strong>Space Complexity:</strong> <code>O(|V| + |E|)</code> for graph storage and recursion stack depth <code>O(|V|)</code>.</li>
+                </ul>
+            </div>
+        </section>
+    </main>
+
+    <script src="graphColoring.js"></script>
+    <script src="presets.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
